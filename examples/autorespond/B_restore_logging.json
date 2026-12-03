@@ -1,0 +1,1 @@
+{"finding_type":"Stealth:IAMUser/CloudTrailLoggingDisabled","attack":{"tactic":"defense-evasion","technique_id":"T1562.008"},"triage_steps":[]}

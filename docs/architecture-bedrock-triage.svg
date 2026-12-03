@@ -41,11 +41,11 @@
   <text x="340" y="470" font-size="14" font-weight="600" fill="#2C2C2A" text-anchor="middle" dominant-baseline="central">enriched.json</text>
   <text x="340" y="488" font-size="12" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">ATT&amp;CK・初動手順・根拠</text>
 
-  <line x1="340" y1="504" x2="340" y2="536" stroke="#888780" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+  <line x1="340" y1="504" x2="340" y2="536" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arrow)"/>
 
-  <rect x="200" y="538" width="280" height="56" rx="8" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="6 5"/>
-  <text x="340" y="560" font-size="14" font-weight="600" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">次フェーズ：自動対応（未実装）</text>
-  <text x="340" y="578" font-size="12" fill="#888780" text-anchor="middle" dominant-baseline="central">EventBridge → Step Functions</text>
+  <rect x="200" y="538" width="280" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+  <text x="340" y="560" font-size="14" font-weight="600" fill="#085041" text-anchor="middle" dominant-baseline="central">自動対応：Step Functions</text>
+  <text x="340" y="578" font-size="12" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">EC2隔離・タグ付け（EventBridge接続は未実装）</text>
 
-  <text x="340" y="620" font-size="11" fill="#888780" text-anchor="middle">実線＝実装済み（2026-11-25）／点線＝次フェーズ</text>
+  <text x="340" y="620" font-size="11" fill="#888780" text-anchor="middle">判定は2026-11-25、自動対応は2026-12-03に実機で検証</text>
 </svg>

@@ -1,0 +1,141 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  GuardDuty triage auto-response (attack-coverage-from-guardduty, phase 1-2).
+  Takes an enriched finding (output of enrich_with_bedrock.py) and routes it by
+  ATT&CK tactic. With dry_run=true nothing in AWS is changed; the execution only
+  returns the planned actions. With dry_run=false the EC2 branch really moves the
+  instance to an isolation security group and tags it.
+
+Resources:
+  AutoRespondRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: states.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: isolate-ec2
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # ModifyInstanceAttribute needs the instance and the new security group;
+              # both are scoped to this account and region.
+              - Effect: Allow
+                Action:
+                  - ec2:ModifyInstanceAttribute
+                  - ec2:CreateTags
+                Resource:
+                  - !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                  - !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*
+
+  AutoRespondStateMachine:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt AutoRespondRole.Arn
+      Definition:
+        Comment: Route an enriched GuardDuty finding to an initial response
+        StartAt: RouteByTactic
+        States:
+          RouteByTactic:
+            Type: Choice
+            Choices:
+              - And:
+                  - Variable: $.instance_id
+                    IsPresent: true
+                  - Or:
+                      - Variable: $.attack.tactic
+                        StringEquals: impact
+                      - Variable: $.attack.tactic
+                        StringEquals: credential-access
+                      - Variable: $.attack.tactic
+                        StringEquals: execution
+                Next: CheckDryRun
+              - Variable: $.attack.tactic
+                StringEquals: defense-evasion
+                Next: PlanRestoreLogging
+            Default: PlanNotifyOnly
+
+          CheckDryRun:
+            Type: Choice
+            # dry_run が無い／true のときは何も変更しない（安全側に倒す）
+            Choices:
+              - And:
+                  - Variable: $.dry_run
+                    IsPresent: true
+                  - Variable: $.dry_run
+                    BooleanEquals: false
+                Next: IsolateInstance
+            Default: PlanIsolation
+
+          PlanIsolation:
+            Type: Pass
+            Parameters:
+              mode: dry_run
+              decision: isolate_ec2
+              finding_type.$: $.finding_type
+              instance_id.$: $.instance_id
+              planned_actions:
+                - 隔離用セキュリティグループへ付け替え
+                - quarantine タグを付与
+                - EBS スナップショット取得（人の承認後）
+            End: true
+
+          IsolateInstance:
+            Type: Task
+            Resource: arn:aws:states:::aws-sdk:ec2:modifyInstanceAttribute
+            Parameters:
+              InstanceId.$: $.instance_id
+              Groups.$: States.Array($.isolation_sg)
+            ResultPath: null
+            Next: TagQuarantine
+
+          TagQuarantine:
+            Type: Task
+            Resource: arn:aws:states:::aws-sdk:ec2:createTags
+            Parameters:
+              Resources.$: States.Array($.instance_id)
+              Tags:
+                - Key: quarantine
+                  Value: "true"
+            ResultPath: null
+            Next: Isolated
+
+          Isolated:
+            Type: Pass
+            Parameters:
+              mode: executed
+              decision: isolate_ec2
+              finding_type.$: $.finding_type
+              instance_id.$: $.instance_id
+              executed_actions:
+                - 隔離用セキュリティグループへ付け替え
+                - quarantine タグを付与
+            End: true
+
+          PlanRestoreLogging:
+            Type: Pass
+            Parameters:
+              mode: plan_only
+              decision: restore_cloudtrail
+              finding_type.$: $.finding_type
+              planned_actions:
+                - CloudTrail の StartLogging でログ記録を再開
+                - 操作したアクセスキーを無効化
+            End: true
+
+          PlanNotifyOnly:
+            Type: Pass
+            Parameters:
+              mode: plan_only
+              decision: notify_and_investigate
+              finding_type.$: $.finding_type
+              planned_actions.$: $.triage_steps
+            End: true
+
+Outputs:
+  StateMachineArn:
+    Value: !Ref AutoRespondStateMachine

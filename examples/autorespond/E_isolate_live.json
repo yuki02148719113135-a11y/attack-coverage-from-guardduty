@@ -1,0 +1,1 @@
+{"finding_type":"CryptoCurrency:EC2/BitcoinTool.B!DNS","attack":{"tactic":"impact","technique_id":"T1496"},"instance_id":"<INSTANCE_ID>","isolation_sg":"<ISOLATION_SG_ID>","dry_run":false,"triage_steps":[]}

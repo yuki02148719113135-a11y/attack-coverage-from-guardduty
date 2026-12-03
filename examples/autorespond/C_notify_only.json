@@ -1,0 +1,1 @@
+{"finding_type":"Exfiltration:S3/AnomalousBehavior","attack":{"tactic":"exfiltration","technique_id":"T1530"},"triage_steps":["CloudTrailでGetObjectを抽出","アクセスキーを無効化","バケットポリシーで遮断"]}
